@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:skypatch_core/skypatch_core.dart';
 import 'package:skypatch_flutter/skypatch_flutter.dart';
 
+import 'sdui_builder_view.dart';
 import 'supabase_config.dart';
 import 'supabase_repository.dart';
 
@@ -480,6 +481,7 @@ class _DashboardShellState extends State<DashboardShell> {
     const navItems = [
       (Icons.dashboard_outlined, 'Overview'),
       (Icons.cloud_upload_outlined, 'Upload & Diff'),
+      (Icons.widgets_outlined, 'SDUI Builder'),
       (Icons.tune_outlined, 'Rollout & Guard'),
       (Icons.verified_user_outlined, 'Approvals'),
       (Icons.history_outlined, 'Audit & Flags'),
@@ -579,8 +581,12 @@ class _DashboardShellState extends State<DashboardShell> {
               child: switch (_selectedIndex) {
                 0 => _buildOverview(),
                 1 => _buildUploadDiff(),
-                2 => _buildRolloutGuard(),
-                3 => _buildApprovals(),
+                2 => SduiBuilderView(
+                    featureFlags: _flags,
+                    onNotify: (msg) => _toast(msg),
+                  ),
+                3 => _buildRolloutGuard(),
+                4 => _buildApprovals(),
                 _ => _buildAuditFlags(),
               },
             ),
