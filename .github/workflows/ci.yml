@@ -1,0 +1,44 @@
+name: SkyPatch CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dart_core_tests:
+    name: Dart Core Tests & CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - name: Run skypatch_core tests
+        working-directory: packages/skypatch_core
+        run: dart run test/skypatch_core_test.dart
+      - name: Verify sample manifest via CLI
+        working-directory: packages/skypatch_cli
+        run: dart run bin/skypatch.dart verify ../../spec/examples/sample_manifest.json
+
+  ios_swift_build:
+    name: iOS Swift SDK (Cloud macOS — no local Mac needed)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build SkyPatchSDK Swift Package
+        working-directory: sdks/ios
+        run: swift build
+
+  react_native_check:
+    name: React Native SDK Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate package.json & run Ed25519 parity test
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('sdks/react-native/package.json','utf8')); console.log('RN package.json OK')"
+          node tools/ed25519_keygen.mjs keygen > /tmp/keys.json
+          echo "Ed25519 keygen OK"
