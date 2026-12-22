@@ -12,7 +12,7 @@ Usage:
 
 Commands:
   init <app_id> <platform>                   Create a skypatch.json project config (run once)
-  patch <version> [file]                     Build a ready-to-push OTA patch in 1 command
+  patch <version> [file] [--upload]          Build (and optionally upload) an OTA patch in 1 command
   hash <file>                                Compute SHA-256 hex digest and byte size
   verify <manifest.json>                     Validate manifest against SkyPatch v1.0 contract
   canonical <manifest.json>                  Output canonical unsigned JSON payload for Ed25519 signing
@@ -22,7 +22,7 @@ Commands:
 ''');
 }
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   if (args.isEmpty || args.first == '--help' || args.first == '-h') {
     _printUsage();
     return;
@@ -51,7 +51,7 @@ void main(List<String> args) {
 
     case 'patch':
       if (args.length < 2) {
-        stderr.writeln('Usage: skypatch patch <version> [asset_or_sdui_file]');
+        stderr.writeln('Usage: skypatch patch <version> [asset_or_sdui_file] [--upload]');
         exit(2);
       }
       final cfgFile = File('skypatch.json');
@@ -59,33 +59,46 @@ void main(List<String> args) {
         stderr.writeln('Missing skypatch.json. Run `skypatch init <app_id> <platform>` first.');
         exit(1);
       }
+      final doUpload = args.contains('--upload');
+      final positional = args.skip(1).where((a) => !a.startsWith('--')).toList();
+      final version = positional.first;
+      final fileArg = positional.length >= 2 ? positional[1] : null;
+      final versionLabel = version.contains('+') ? version : '$version+1';
       final cfg = (jsonDecode(cfgFile.readAsStringSync()) as Map).cast<String, Object?>();
-      final version = args[1];
+      final appId = cfg['app_id'] as String;
       final assets = <Map<String, Object?>>[];
-      if (args.length >= 3) {
-        final f = File(args[2]);
+      File? uploadFile;
+      List<int>? uploadBytes;
+      String? storageObjectKey;
+
+      if (fileArg != null) {
+        final f = File(fileArg);
         if (!f.existsSync()) {
-          stderr.writeln('File not found: ${args[2]}');
+          stderr.writeln('File not found: $fileArg');
           exit(1);
         }
-        final bytes = f.readAsBytesSync();
+        uploadFile = f;
+        uploadBytes = f.readAsBytesSync();
+        final fileName = f.uri.pathSegments.isNotEmpty ? f.uri.pathSegments.last : 'patch_file';
+        storageObjectKey = 'apps/$appId/releases/$versionLabel/$fileName';
         assets.add({
-          'logical_key': f.uri.pathSegments.isNotEmpty ? f.uri.pathSegments.last : 'patch_file',
-          'asset_type': args[2].endsWith('.json') ? 'json' : 'image',
-          'url': 'https://PENDING_UPLOAD/${args[2]}',
-          'sha256': SkyPatchSha256.hex(bytes),
-          'size_bytes': bytes.length,
+          'logical_key': fileName,
+          'asset_type': fileName.endsWith('.json') ? 'json' : 'image',
+          'url': 'https://PENDING_UPLOAD/$fileName',
+          'sha256': SkyPatchSha256.hex(uploadBytes),
+          'size_bytes': uploadBytes.length,
           'version': 1,
         });
       }
-      final releaseId = 'patch-${DateTime.now().millisecondsSinceEpoch}';
+
+      var releaseId = 'patch-${DateTime.now().millisecondsSinceEpoch}';
       final manifest = {
         'manifest_version': '1.0',
-        'app_id': cfg['app_id'],
+        'app_id': appId,
         'platform': cfg['platform'],
         'channel': cfg['channel'] ?? 'production',
         'release_id': releaseId,
-        'version_label': version.contains('+') ? version : '$version+1',
+        'version_label': versionLabel,
         'release_type': assets.isNotEmpty ? 'asset_pack' : 'config',
         'update_mode': 'silent',
         'min_app_version': cfg['min_app_version'] ?? '1.0.0',
@@ -97,6 +110,78 @@ void main(List<String> args) {
         'public_key_id': 'skypatch-ed25519-2026-12-22',
         'signature': 'PENDING_EDGE_FUNCTION_SIGN',
       };
+
+      if (doUpload) {
+        final env = _loadDotEnv();
+        final supabaseUrl = (Platform.environment['SUPABASE_URL'] ?? env['SUPABASE_URL'] ?? '')
+            .replaceAll(RegExp(r'/+$'), '');
+        final apiKey = Platform.environment['SUPABASE_SERVICE_ROLE_KEY'] ??
+            env['SUPABASE_SERVICE_ROLE_KEY'] ??
+            Platform.environment['SUPABASE_ANON_KEY'] ??
+            env['SUPABASE_ANON_KEY'] ??
+            '';
+        final bucket = Platform.environment['SUPABASE_STORAGE_BUCKET'] ??
+            env['SUPABASE_STORAGE_BUCKET'] ??
+            'skypatch-releases';
+
+        if (supabaseUrl.isEmpty || apiKey.isEmpty) {
+          stderr.writeln('Missing SUPABASE_URL or API key (set env vars or infra/.env).');
+          exit(1);
+        }
+
+        final client = HttpClient();
+        try {
+          if (uploadFile != null && uploadBytes != null && storageObjectKey != null) {
+            final uploadUri = Uri.parse('$supabaseUrl/storage/v1/object/$bucket/$storageObjectKey');
+            final req = await client.postUrl(uploadUri);
+            req.headers.set('apikey', apiKey);
+            req.headers.set('Authorization', 'Bearer $apiKey');
+            req.headers.set('x-upsert', 'true');
+            req.headers.set('Content-Type', storageObjectKey.endsWith('.json')
+                ? 'application/json; charset=utf-8'
+                : 'application/octet-stream');
+            req.add(uploadBytes);
+            final res = await req.close();
+            final body = await res.transform(utf8.decoder).join();
+            if (res.statusCode < 200 || res.statusCode >= 300) {
+              stderr.writeln('Storage upload failed (${res.statusCode}): $body');
+              exit(1);
+            }
+            final publicUrl = '$supabaseUrl/storage/v1/object/public/$bucket/$storageObjectKey';
+            assets.first['url'] = publicUrl;
+            stdout.writeln('Uploaded asset: $publicUrl');
+          }
+
+          final relUri = Uri.parse('$supabaseUrl/rest/v1/releases');
+          final req = await client.postUrl(relUri);
+          req.headers.set('apikey', apiKey);
+          req.headers.set('Authorization', 'Bearer $apiKey');
+          req.headers.set('Content-Type', 'application/json');
+          req.headers.set('Prefer', 'return=representation');
+          req.write(jsonEncode({
+            'app_id': appId,
+            'version_label': versionLabel,
+            'release_type': manifest['release_type'],
+            'update_mode': manifest['update_mode'],
+            'min_app_version': manifest['min_app_version'],
+            'status': 'pending_approval',
+            'manifest_json': manifest,
+          }));
+          final res = await req.close();
+          final body = await res.transform(utf8.decoder).join();
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            stderr.writeln('Create release failed (${res.statusCode}): $body');
+            exit(1);
+          }
+          final created = (jsonDecode(body) as List).first as Map;
+          releaseId = created['id'] as String;
+          manifest['release_id'] = releaseId;
+          stdout.writeln('Created release in Supabase (pending_approval): $releaseId');
+        } finally {
+          client.close(force: false);
+        }
+      }
+
       final outPath = 'skypatch_patch_$version.json';
       File(outPath).writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert(manifest)}\n',
@@ -221,4 +306,20 @@ void main(List<String> args) {
       _printUsage();
       exit(2);
   }
+}
+
+Map<String, String> _loadDotEnv() {
+  final out = <String, String>{};
+  for (final candidate in ['infra/.env', '../../infra/.env', '.env']) {
+    final file = File(candidate);
+    if (!file.existsSync()) continue;
+    for (final rawLine in file.readAsLinesSync()) {
+      final line = rawLine.trim();
+      if (line.isEmpty || line.startsWith('#') || !line.contains('=')) continue;
+      final idx = line.indexOf('=');
+      out[line.substring(0, idx).trim()] = line.substring(idx + 1).trim();
+    }
+    break;
+  }
+  return out;
 }
