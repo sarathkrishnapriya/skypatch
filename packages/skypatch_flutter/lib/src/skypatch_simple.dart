@@ -26,6 +26,13 @@ class SkyPatch {
   static SkyPatchFlutterClient? _client;
   static String _deviceHash = 'default-device';
   static Timer? _autoSyncTimer;
+  static final Map<String, SkyPatchCustomWidgetBuilder> _customWidgets = {};
+
+  /// Registers **any custom Flutter widget** so SDUI manifests can render it
+  /// remotely by setting `id` or `style: { "widget": "<name>" }`.
+  static void registerWidget(String name, SkyPatchCustomWidgetBuilder builder) {
+    _customWidgets[name] = builder;
+  }
 
   /// Increments every time a new patch is applied — triggers live UI rebuilds.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
@@ -121,6 +128,7 @@ class SkyPatch {
       screen: s,
       featureFlags: _client?.featureFlags ?? const {},
       assetUrlResolver: _client?.getAssetUrl,
+      customBuilders: _customWidgets,
       onAction: onAction,
     );
   }

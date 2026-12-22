@@ -2,21 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:skypatch_core/skypatch_core.dart';
 
 typedef SduiActionHandler = void Function(SduiAction action);
+typedef SkyPatchCustomWidgetBuilder = Widget Function(
+  BuildContext context,
+  SduiNode node,
+  Map<String, bool> featureFlags,
+  SduiActionHandler? onAction,
+);
 
 /// Shared 7-widget SkyPatch SDUI renderer (`column`, `row`, `text`, `image`,
-/// `button`, `card`, `banner`) honoring feature-flag visibility & SkyPatch palette.
+/// `button`, `card`, `banner`) + extensible [customBuilders] registry so apps
+/// can render **any** custom Flutter widget remotely by `node.id` or `style['widget']`.
 class SkyPatchSduiRenderer extends StatelessWidget {
   const SkyPatchSduiRenderer({
     super.key,
     required this.screen,
     this.featureFlags = const <String, bool>{},
     this.assetUrlResolver,
+    this.customBuilders = const <String, SkyPatchCustomWidgetBuilder>{},
     this.onAction,
   });
 
   final SduiScreen screen;
   final Map<String, bool> featureFlags;
   final String? Function(String logicalKey)? assetUrlResolver;
+  final Map<String, SkyPatchCustomWidgetBuilder> customBuilders;
   final SduiActionHandler? onAction;
 
   @override
@@ -25,6 +34,12 @@ class SkyPatchSduiRenderer extends StatelessWidget {
   Widget _buildNode(BuildContext context, SduiNode node) {
     if (node.visibleIfFlag != null && featureFlags[node.visibleIfFlag] == false) {
       return const SizedBox.shrink();
+    }
+
+    // Check custom widget registry first (matches `style['widget']` or `node.id`).
+    final customKey = (node.style['widget'] as String?) ?? node.id;
+    if (customKey != null && customBuilders.containsKey(customKey)) {
+      return customBuilders[customKey]!(context, node, featureFlags, onAction);
     }
 
     final pad = _doubleStyle(node.style, 'padding', 0);
