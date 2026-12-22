@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:skypatch_core/skypatch_core.dart';
 
@@ -6,6 +8,9 @@ import 'skypatch_sdui_renderer.dart';
 
 /// Ultra-simple static API for SkyPatch — setup in 1 call, use anywhere.
 ///
+/// Includes **Zero-Restart Live Apply**: wrap any widget with `SkyPatch.live(...)`
+/// and it rebuilds automatically whenever a new patch arrives!
+///
 /// ```dart
 /// await SkyPatch.init(
 ///   endpoint: 'https://YOUR_PROJECT.supabase.co/functions/v1/',
@@ -13,14 +18,17 @@ import 'skypatch_sdui_renderer.dart';
 ///   appVersion: '1.0.0',
 /// );
 ///
-/// SkyPatch.flag('show_banner');
-/// SkyPatch.text('banner_title', 'Welcome!');
-/// SkyPatch.screen('home_promo');
+/// SkyPatch.live(() => Text(SkyPatch.text('banner_text', 'Welcome!')));
 /// ```
 class SkyPatch {
   SkyPatch._();
 
   static SkyPatchFlutterClient? _client;
+  static String _deviceHash = 'default-device';
+  static Timer? _autoSyncTimer;
+
+  /// Increments every time a new patch is applied — triggers live UI rebuilds.
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   static SkyPatchFlutterClient get instance {
     final c = _client;
@@ -37,8 +45,10 @@ class SkyPatch {
     required String appVersion,
     String deviceHash = 'default-device',
     String channel = 'production',
+    Duration? autoSyncInterval,
     SkyPatchStorage? storage,
   }) async {
+    _deviceHash = deviceHash;
     final client = SkyPatchFlutterClient(
       config: SkyPatchFlutterConfig(
         endpoint: Uri.parse(endpoint),
@@ -50,7 +60,38 @@ class SkyPatch {
     );
     _client = client;
     await client.initialize();
-    await client.sync(deviceHash: deviceHash);
+    await refresh();
+
+    if (autoSyncInterval != null) {
+      startAutoSync(autoSyncInterval);
+    }
+  }
+
+  /// Re-checks for updates in the background and rebuilds live widgets
+  /// immediately — **no app restart required**.
+  static Future<bool> refresh({Uri? previewDeepLink}) async {
+    final c = _client;
+    if (c == null) return false;
+    final manifest = await c.sync(
+      deviceHash: _deviceHash,
+      previewDeepLink: previewDeepLink,
+    );
+    revision.value++;
+    return manifest != null;
+  }
+
+  /// Starts silent background polling for zero-restart live updates.
+  static void startAutoSync(Duration interval) {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer.periodic(interval, (_) {
+      refresh();
+    });
+  }
+
+  /// Stops silent background polling.
+  static void stopAutoSync() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = null;
   }
 
   /// Read a remote feature flag (ON/OFF switch).
@@ -81,6 +122,15 @@ class SkyPatch {
       featureFlags: _client?.featureFlags ?? const {},
       assetUrlResolver: _client?.getAssetUrl,
       onAction: onAction,
+    );
+  }
+
+  /// Wraps any widget so it **automatically rebuilds with zero restart**
+  /// whenever `SkyPatch.refresh()` or `autoSyncInterval` receives a new patch.
+  static Widget live(Widget Function() builder) {
+    return ValueListenableBuilder<int>(
+      valueListenable: revision,
+      builder: (_, __, ___) => builder(),
     );
   }
 }

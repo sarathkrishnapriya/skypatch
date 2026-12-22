@@ -23,25 +23,26 @@ Future<void> main() async {
     endpoint: 'https://YOUR_PROJECT.supabase.co/functions/v1/',
     appId: 'YOUR_APP_UUID',
     appVersion: '1.0.0',
+    autoSyncInterval: const Duration(minutes: 5), // Zero-restart live updates!
   );
   runApp(const MyApp());
 }
 ```
 
-Use anywhere in your widgets:
+Use anywhere in your widgets (**auto-rebuilds live — no restart needed!**):
 
 ```dart
 // Text
-Text(SkyPatch.text('banner_text', 'Welcome!'))
+SkyPatch.live(() => Text(SkyPatch.text('banner_text', 'Welcome!')))
 
 // Switch (ON/OFF)
-if (SkyPatch.flag('show_ota_banner')) const BannerWidget()
+SkyPatch.live(() => SkyPatch.flag('show_ota_banner') ? const BannerWidget() : const SizedBox())
 
 // Live UI Screen (SDUI)
-SkyPatch.screen('home_promo', fallback: const Text('Default UI'))
+SkyPatch.live(() => SkyPatch.screen('home_promo', fallback: const Text('Default UI')))
 ```
 
-Auto-rollback and Ed25519 verification run automatically inside `SkyPatch.init()`.
+Auto-rollback, live hot-apply, and Ed25519 verification run automatically inside `SkyPatch.init()`.
 
 ---
 
