@@ -19,6 +19,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.2.2
   # Before publishing skypatch_flutter to pub.dev, publish skypatch_core first
   # and replace the path dependency below with: skypatch_core: ^0.1.0
   skypatch_core:

@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:skypatch_core/skypatch_core.dart';
 
-/// Persistent storage hook for active/previous release IDs and trial-boot flag.
-/// Provide a `SharedPreferences` or secure-storage adapter in production apps.
+/// Persistent storage hook for active/previous release IDs, cached manifests,
+/// and the trial-boot crash-safety flag.
+/// Plug `SharedPreferences` or `flutter_secure_storage` in production apps.
 abstract class SkyPatchStorage {
   Future<String?> read(String key);
   Future<void> write(String key, String? value);
@@ -45,20 +46,27 @@ class SkyPatchFlutterConfig {
   final SignatureVerifier signatureVerifier;
 }
 
-/// Unified Flutter OTA Client covering assets, remote config, feature flags,
-/// SDUI screens, QR QA previews, and crash-safe trial-boot auto-rollback.
+/// Cross-platform (Web + Android + iOS + Desktop) Flutter OTA Client with:
+/// - Offline manifest caching (hydrates instantly on startup)
+/// - Crash-safe trial-boot auto-rollback (restores previous manifest JSON)
+/// - Remote config, feature flags, asset URLs & SDUI screens
 class SkyPatchFlutterClient {
   SkyPatchFlutterClient({
     required this.config,
     SkyPatchStorage? storage,
-  }) : _storage = storage ?? InMemorySkyPatchStorage();
+    http.Client? httpClient,
+  })  : _storage = storage ?? InMemorySkyPatchStorage(),
+        _http = httpClient ?? http.Client();
 
   final SkyPatchFlutterConfig config;
   final SkyPatchStorage _storage;
+  final http.Client _http;
 
   static const _kActiveRelease = 'skypatch.active_release_id';
   static const _kPrevRelease = 'skypatch.previous_release_id';
   static const _kTrialPending = 'skypatch.trial_pending';
+  static const _kCachedManifest = 'skypatch.cached_manifest_json';
+  static const _kPrevManifest = 'skypatch.previous_manifest_json';
 
   final Map<String, bool> _featureFlags = {};
   final Map<String, Object?> _remoteConfig = {};
@@ -83,8 +91,37 @@ class SkyPatchFlutterClient {
   SduiScreen? getScreen(String screenId) => _sduiScreens[screenId];
   String? getAssetUrl(String logicalKey) => _assetUrls[logicalKey];
 
-  /// Call at app startup before `runApp()`. Automatically rolls back if the
-  /// previous trial boot crashed before calling `markHealthy()`.
+  void _applyManifest(SkyPatchManifest manifest) {
+    _remoteConfig
+      ..clear()
+      ..addAll(manifest.config);
+    _featureFlags
+      ..clear()
+      ..addAll(manifest.featureFlags);
+    _sduiScreens
+      ..clear()
+      ..addAll(manifest.sduiScreens);
+    _assetUrls.clear();
+    for (final asset in manifest.assets) {
+      _assetUrls[asset.logicalKey] = asset.url;
+    }
+  }
+
+  Future<void> _hydrateFromStorage(String key) async {
+    final raw = await _storage.read(key);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final map = (jsonDecode(raw) as Map).cast<String, Object?>();
+      _applyManifest(SkyPatchManifest.fromJson(map));
+    } catch (_) {
+      // Ignore corrupt cache entry and wait for next sync.
+    }
+  }
+
+  /// Call at app startup before `runApp()`.
+  /// - Automatically rolls back and restores the previous manifest if the last
+  ///   trial boot crashed before calling `markHealthy()`.
+  /// - Otherwise hydrates the cached manifest immediately so the app works offline.
   Future<BootStateSnapshot> initialize() async {
     final active = await _storage.read(_kActiveRelease);
     final prev = await _storage.read(_kPrevRelease);
@@ -101,10 +138,16 @@ class SkyPatchFlutterClient {
 
     final snap = _stateMachine.onAppLaunch();
     if (snap.state == SkyPatchBootState.autoRollback) {
+      final prevJson = await _storage.read(_kPrevManifest);
       await _storage.write(_kActiveRelease, snap.activeReleaseId);
+      await _storage.write(_kCachedManifest, prevJson);
       await _storage.write(_kTrialPending, 'false');
-    } else if (pending) {
-      _scheduleMarkHealthy();
+      await _hydrateFromStorage(_kPrevManifest);
+    } else {
+      await _hydrateFromStorage(_kCachedManifest);
+      if (pending) {
+        _scheduleMarkHealthy();
+      }
     }
     return snap;
   }
@@ -121,7 +164,8 @@ class SkyPatchFlutterClient {
     await _storage.write(_kTrialPending, 'false');
   }
 
-  /// Syncs with the Supabase `/sync` Edge Function using `dart:io` `HttpClient`.
+  /// Syncs with the Supabase `/sync` Edge Function using cross-platform `package:http`
+  /// (works on Web, Android, iOS, macOS, Windows, and Linux).
   Future<SkyPatchManifest?> sync({
     required String deviceHash,
     Uri? previewDeepLink,
@@ -132,31 +176,30 @@ class SkyPatchFlutterClient {
         previewDeepLink != null ? parsePreviewReleaseId(previewDeepLink) : null;
     final currentReleaseId = await _storage.read(_kActiveRelease);
 
-    final client = HttpClient();
     try {
       final url = config.endpoint.resolve('sync');
-      final req = await client.postUrl(url);
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
-        'app_id': config.appId,
-        'platform': 'flutter',
-        'channel': config.channel,
-        'app_version': config.appVersion,
-        'device_hash': deviceHash,
-        if (currentReleaseId != null) 'current_release_id': currentReleaseId,
-        if (previewReleaseId != null) 'preview_release_id': previewReleaseId,
-        if (country != null) 'country': country,
-        if (tenant != null) 'tenant': tenant,
-      }));
+      final res = await _http.post(
+        url,
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'app_id': config.appId,
+          'platform': 'flutter',
+          'channel': config.channel,
+          'app_version': config.appVersion,
+          'device_hash': deviceHash,
+          if (currentReleaseId != null) 'current_release_id': currentReleaseId,
+          if (previewReleaseId != null) 'preview_release_id': previewReleaseId,
+          if (country != null) 'country': country,
+          if (tenant != null) 'tenant': tenant,
+        }),
+      );
 
-      final res = await req.close();
       if (res.statusCode < 200 || res.statusCode >= 300) {
         _stateMachine.onNoUpdateOrOffline();
         return null;
       }
 
-      final text = await res.transform(utf8.decoder).join();
-      final envelope = (jsonDecode(text) as Map).cast<String, Object?>();
+      final envelope = (jsonDecode(res.body) as Map).cast<String, Object?>();
 
       final rawFlags = envelope['feature_flags'];
       if (rawFlags is Map) {
@@ -188,29 +231,24 @@ class SkyPatchFlutterClient {
         return null;
       }
 
-      // Apply verified config, flags, assets, and SDUI screens.
-      _remoteConfig.addAll(manifest.config);
-      _featureFlags.addAll(manifest.featureFlags);
-      _sduiScreens.addAll(manifest.sduiScreens);
-      for (final asset in manifest.assets) {
-        _assetUrls[asset.logicalKey] = asset.url;
-      }
+      final previousCachedJson = await _storage.read(_kCachedManifest);
+      _applyManifest(manifest);
 
       final snap = _stateMachine.onVerificationSucceeded();
       await _storage.write(_kPrevRelease, snap.previousReleaseId);
+      await _storage.write(_kPrevManifest, previousCachedJson);
       await _storage.write(_kActiveRelease, snap.activeReleaseId);
+      await _storage.write(_kCachedManifest, jsonEncode(manifestMap));
       await _storage.write(_kTrialPending, 'true');
       return manifest;
     } catch (_) {
       _stateMachine.onNoUpdateOrOffline();
       return null;
-    } finally {
-      client.close(force: false);
     }
   }
 
   void dispose() {
     _healthyTimer?.cancel();
+    _http.close();
   }
 }
-
