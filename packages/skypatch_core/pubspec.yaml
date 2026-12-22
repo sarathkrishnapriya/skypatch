@@ -2,8 +2,8 @@ name: skypatch_core
 description: Pure Dart core contract, SHA-256, canonical JSON, rollout bucketing, manifest validator, SDUI models, and trial-boot auto-rollback state machine for SkyPatch OTA.
 version: 0.1.0
 homepage: https://skypatch.dev
-repository: https://github.com/YOUR_ORG/skypatch
-issue_tracker: https://github.com/YOUR_ORG/skypatch/issues
+repository: https://github.com/sarathkrishnapriya/skypatch
+issue_tracker: https://github.com/sarathkrishnapriya/skypatch/issues
 topics:
   - ota
   - sdui

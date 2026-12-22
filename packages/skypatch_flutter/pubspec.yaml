@@ -2,8 +2,8 @@ name: skypatch_flutter
 description: SkyPatch Flutter OTA SDK — remote assets, config, feature flags, 7-widget SDUI renderer, pinned Ed25519 verifier, and trial-boot auto-rollback.
 version: 0.1.0
 homepage: https://skypatch.dev
-repository: https://github.com/YOUR_ORG/skypatch
-issue_tracker: https://github.com/YOUR_ORG/skypatch/issues
+repository: https://github.com/sarathkrishnapriya/skypatch
+issue_tracker: https://github.com/sarathkrishnapriya/skypatch/issues
 topics:
   - ota
   - sdui
