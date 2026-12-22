@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skypatch.dev/schemas/sdui.schema.json",
+  "title": "SkyPatch Server-Driven UI Screen Schema",
+  "description": "Shared 7-widget cross-platform SDUI contract rendered natively on Flutter, React Native, SwiftUI, and Jetpack Compose.",
+  "type": "object",
+  "required": ["screen_id", "version", "root"],
+  "additionalProperties": false,
+  "properties": {
+    "screen_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "root": {
+      "$ref": "#/$defs/node"
+    }
+  },
+  "$defs": {
+    "action": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["navigate", "open_url", "flag_check", "dismiss", "eval_script"]
+        },
+        "target": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "padding": { "type": "number", "minimum": 0 },
+        "spacing": { "type": "number", "minimum": 0 },
+        "background_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" },
+        "text_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" },
+        "border_radius": { "type": "number", "minimum": 0 },
+        "font_size": { "type": "number", "minimum": 8, "maximum": 96 },
+        "font_weight": { "type": "string", "enum": ["regular", "medium", "semibold", "bold"] },
+        "text_align": { "type": "string", "enum": ["left", "center", "right"] },
+        "cross_axis": { "type": "string", "enum": ["start", "center", "end", "stretch"] },
+        "main_axis": { "type": "string", "enum": ["start", "center", "end", "space_between"] },
+        "height": { "type": "number", "minimum": 0 },
+        "elevation": { "type": "number", "minimum": 0 }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["column", "row", "text", "image", "button", "card", "banner"]
+        },
+        "text": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "image_key": {
+          "type": "string",
+          "description": "Logical asset key resolved from the OTA manifest cache first."
+        },
+        "image_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["info", "success", "warning", "danger"]
+        },
+        "visible_if_flag": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/node" }
+        }
+      }
+    }
+  }
+}
+

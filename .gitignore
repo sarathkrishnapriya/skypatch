@@ -1,0 +1,19 @@
+# Secrets & local environment
+.env
+infra/.env
+*.pem
+*.key
+
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+pubspec.lock
+
+# Node
+node_modules/
+dist/
+
+# Logs & CLI temp state
+*.log
+supabase/.temp/

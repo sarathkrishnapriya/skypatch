@@ -1,0 +1,86 @@
+{
+  "manifest_version": "1.0",
+  "app_id": "11111111-1111-4111-8111-111111111101",
+  "platform": "flutter",
+  "channel": "production",
+  "release_id": "22222222-2222-4222-8222-222222222101",
+  "version_label": "2.4.0+12",
+  "release_type": "bundle",
+  "update_mode": "silent",
+  "min_app_version": "2.0.0",
+  "created_at": "2026-12-21T16:00:00Z",
+  "expires_at": null,
+  "previous_release_id": null,
+  "bundle": {
+    "runtime": "dart_eval",
+    "url": "https://cdn.skypatch.dev/releases/2.4.0+12/bundle.evc.gz",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size_bytes": 42180,
+    "compression": "gzip",
+    "entry_point": "package:app/ota_patch.dart#main",
+    "is_delta": false,
+    "base_sha256": null
+  },
+  "assets": [
+    {
+      "logical_key": "hero_banner",
+      "asset_type": "image",
+      "url": "https://cdn.skypatch.dev/assets/hero_banner_v2.webp",
+      "sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+      "size_bytes": 18420,
+      "version": 2,
+      "content_type": "image/webp"
+    }
+  ],
+  "config": {
+    "checkout_banner_text": "Free express shipping on orders over ₹499",
+    "max_retry_attempts": 3,
+    "support_email": "support@skypatch.dev"
+  },
+  "feature_flags": {
+    "show_ota_banner": true,
+    "new_checkout_flow": true,
+    "enable_dark_promo": false
+  },
+  "sdui_screens": {
+    "home_promo": {
+      "screen_id": "home_promo",
+      "version": 1,
+      "title": "SkyPatch Live Home",
+      "root": {
+        "id": "root_col",
+        "type": "column",
+        "style": {
+          "padding": 16,
+          "spacing": 12,
+          "background_color": "#0F172A",
+          "cross_axis": "stretch"
+        },
+        "children": [
+          {
+            "id": "promo_banner",
+            "type": "banner",
+            "text": "Instant OTA Update Active",
+            "subtitle": "Ed25519 verified • Zero store wait",
+            "tone": "info",
+            "visible_if_flag": "show_ota_banner",
+            "style": {
+              "background_color": "#1E293B",
+              "text_color": "#F8FAFC",
+              "border_radius": 12,
+              "padding": 14
+            }
+          }
+        ]
+      }
+    }
+  },
+  "rollout": {
+    "percentage": 50,
+    "crash_threshold_pct": 1.5,
+    "boot_healthy_timeout_ms": 4000
+  },
+  "public_key_id": "skypatch-ed25519-2026-01",
+  "signature": "REPLACE_WITH_ED25519_BASE64_SIGNATURE_FROM_EDGE_FUNCTION"
+}
+

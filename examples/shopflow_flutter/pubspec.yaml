@@ -1,0 +1,21 @@
+name: shopflow_flutter
+description: SkyPatch demo client app testing /sync, live SDUI rendering, QR preview links, and trial-boot auto-rollback.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.0.0
+  flutter: ">=3.16.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  skypatch_core:
+    path: ../../packages/skypatch_core
+  skypatch_flutter:
+    path: ../../packages/skypatch_flutter
+
+flutter:
+  uses-material-design: true
+

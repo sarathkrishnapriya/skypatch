@@ -1,0 +1,16 @@
+{
+  "name": "@skypatch/react-native",
+  "version": "0.1.0",
+  "description": "SkyPatch store-safe OTA SDK for React Native (JS/Hermes bundle, assets, remote config, flags, SDUI, auto-rollback).",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test dist/*.test.js"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
+

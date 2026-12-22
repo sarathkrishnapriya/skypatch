@@ -1,0 +1,10 @@
+{
+  "name": "SkyPatch Admin",
+  "short_name": "SkyPatch",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#06B6D4",
+  "description": "Cloud-to-device unified OTA platform dashboard."
+}
+

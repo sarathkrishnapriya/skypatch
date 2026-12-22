@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skypatch.dev/schemas/manifest.schema.json",
+  "title": "SkyPatch OTA Manifest",
+  "description": "Unified store-safe OTA update manifest shared across Flutter, React Native, iOS (Swift), and Android (Kotlin).",
+  "type": "object",
+  "required": [
+    "manifest_version",
+    "app_id",
+    "platform",
+    "release_id",
+    "version_label",
+    "release_type",
+    "update_mode",
+    "min_app_version",
+    "created_at",
+    "signature",
+    "public_key_id"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "manifest_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "app_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["flutter", "react_native", "ios", "android"]
+    },
+    "channel": {
+      "type": "string",
+      "enum": ["dev", "staging", "beta", "production"],
+      "default": "production"
+    },
+    "release_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version_label": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.-]+)?$"
+    },
+    "release_type": {
+      "type": "string",
+      "enum": ["bundle", "asset_pack", "sdui", "config"]
+    },
+    "update_mode": {
+      "type": "string",
+      "enum": ["silent", "prompt", "force"]
+    },
+    "min_app_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "previous_release_id": {
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "bundle": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["runtime", "url", "sha256", "size_bytes", "compression"],
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "enum": ["dart_eval", "rfw", "hermes_js", "javascript_core", "quickjs"]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compression": {
+          "type": "string",
+          "enum": ["none", "gzip", "zstd"]
+        },
+        "entry_point": {
+          "type": "string"
+        },
+        "is_delta": {
+          "type": "boolean",
+          "default": false
+        },
+        "base_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["logical_key", "asset_type", "url", "sha256", "size_bytes", "version"],
+        "properties": {
+          "logical_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_type": {
+            "type": "string",
+            "enum": ["image", "font", "json", "lottie", "audio", "video"]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "content_type": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "default": {},
+      "additionalProperties": true
+    },
+    "feature_flags": {
+      "type": "object",
+      "default": {},
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "sdui_screens": {
+      "type": "object",
+      "default": {},
+      "additionalProperties": {
+        "$ref": "./sdui.schema.json"
+      }
+    },
+    "rollout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "percentage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "crash_threshold_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "boot_healthy_timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000,
+          "default": 4000
+        }
+      }
+    },
+    "public_key_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "signature": {
+      "type": "string",
+      "description": "Base64-encoded Ed25519 signature over canonical JSON payload (excluding signature field)."
+    }
+  }
+}
+

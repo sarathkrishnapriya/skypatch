@@ -1,0 +1,128 @@
+{
+  "screen_id": "home_promo",
+  "version": 1,
+  "title": "SkyPatch Live Home",
+  "root": {
+    "id": "root_col",
+    "type": "column",
+    "style": {
+      "padding": 16,
+      "spacing": 12,
+      "background_color": "#0F172A",
+      "cross_axis": "stretch"
+    },
+    "children": [
+      {
+        "id": "promo_banner",
+        "type": "banner",
+        "text": "Instant OTA Update Active",
+        "subtitle": "Served over zero-egress R2 CDN with Ed25519 verification.",
+        "tone": "info",
+        "visible_if_flag": "show_ota_banner",
+        "style": {
+          "background_color": "#1E293B",
+          "text_color": "#F8FAFC",
+          "border_radius": 12,
+          "padding": 14
+        }
+      },
+      {
+        "id": "hero_card",
+        "type": "card",
+        "style": {
+          "background_color": "#1E293B",
+          "border_radius": 16,
+          "padding": 16,
+          "elevation": 4
+        },
+        "children": [
+          {
+            "id": "hero_col",
+            "type": "column",
+            "style": {
+              "spacing": 10,
+              "cross_axis": "start"
+            },
+            "children": [
+              {
+                "id": "hero_img",
+                "type": "image",
+                "image_key": "hero_banner",
+                "image_url": "https://cdn.skypatch.dev/assets/hero_banner_v2.webp",
+                "style": {
+                  "height": 160,
+                  "border_radius": 12
+                }
+              },
+              {
+                "id": "hero_title",
+                "type": "text",
+                "text": "Spring Release 2.4.0",
+                "style": {
+                  "font_size": 22,
+                  "font_weight": "bold",
+                  "text_color": "#F8FAFC"
+                }
+              },
+              {
+                "id": "hero_body",
+                "type": "text",
+                "text": "Faster startup, refreshed checkout card, and zero app store wait.",
+                "style": {
+                  "font_size": 14,
+                  "font_weight": "regular",
+                  "text_color": "#CBD5E1"
+                }
+              },
+              {
+                "id": "cta_row",
+                "type": "row",
+                "style": {
+                  "spacing": 12,
+                  "main_axis": "start"
+                },
+                "children": [
+                  {
+                    "id": "explore_btn",
+                    "type": "button",
+                    "text": "Explore Now",
+                    "style": {
+                      "background_color": "#06B6D4",
+                      "text_color": "#0F172A",
+                      "border_radius": 10,
+                      "padding": 12,
+                      "font_weight": "semibold"
+                    },
+                    "action": {
+                      "type": "navigate",
+                      "target": "/catalog",
+                      "params": {
+                        "source": "sdui_home"
+                      }
+                    }
+                  },
+                  {
+                    "id": "dismiss_btn",
+                    "type": "button",
+                    "text": "Later",
+                    "style": {
+                      "background_color": "#334155",
+                      "text_color": "#E2E8F0",
+                      "border_radius": 10,
+                      "padding": 12,
+                      "font_weight": "medium"
+                    },
+                    "action": {
+                      "type": "dismiss"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+

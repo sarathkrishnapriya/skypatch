@@ -1,0 +1,29 @@
+project_id = "skypatch"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:8080"
+enable_signup = true
+
+[functions.sign-release]
+verify_jwt = true
+
+[functions.sync]
+verify_jwt = false
+
+[functions.telemetry]
+verify_jwt = false
+
+[functions.billing-webhook]
+verify_jwt = false
+

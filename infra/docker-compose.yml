@@ -1,0 +1,69 @@
+# SkyPatch Self-Hosted Stack (Enterprise / On-Prem / Air-Gapped)
+# 1-command local deployment: docker compose -f infra/docker-compose.yml up -d
+# Components: PostgreSQL (Supabase-compatible schema), MinIO (S3/R2-compatible zero-egress storage),
+# and SkyPatch Flutter Web Admin Dashboard served via nginx.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: skypatch-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: skypatch
+      POSTGRES_USER: ${POSTGRES_USER:-skypatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-skypatch_local_dev}
+    ports:
+      - "54322:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../supabase/migrations/20261221000001_skypatch_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ../supabase/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-skypatch} -d skypatch"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: skypatch-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-skypatchadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-skypatch_secret_change_me}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 3;
+      mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-skypatchadmin} ${MINIO_ROOT_PASSWORD:-skypatch_secret_change_me};
+      mc mb --ignore-existing local/skypatch-releases;
+      mc anonymous set download local/skypatch-releases;
+      exit 0;
+      "
+
+  dashboard:
+    image: nginx:alpine
+    container_name: skypatch-dashboard
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ../apps/skypatch_dashboard/build/web:/usr/share/nginx/html:ro
+    depends_on:
+      - postgres
+      - minio
+
+volumes:
+  pg_data:
+  minio_data:
+

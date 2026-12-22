@@ -1,0 +1,75 @@
+{
+  "currency_primary": "USD",
+  "currency_secondary": "INR",
+  "plans": [
+    {
+      "id": "free",
+      "name": "Free",
+      "monthly_usd": 0,
+      "monthly_inr": 0,
+      "annual_usd": 0,
+      "annual_inr": 0,
+      "apps_limit": 1,
+      "monthly_downloads": 25000,
+      "seats": 1,
+      "features": ["assets", "remote_config", "auto_rollback", "community_support"]
+    },
+    {
+      "id": "starter",
+      "name": "Starter",
+      "badge": "Easy Buy",
+      "monthly_usd": 9,
+      "monthly_inr": 749,
+      "annual_usd": 89,
+      "annual_inr": 7499,
+      "apps_limit": 3,
+      "monthly_downloads": 250000,
+      "seats": 2,
+      "features": ["assets", "remote_config", "feature_flags", "staged_rollout", "qr_qa_preview"]
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "badge": "Best Seller",
+      "monthly_usd": 29,
+      "monthly_inr": 2499,
+      "annual_usd": 289,
+      "annual_inr": 24999,
+      "apps_limit": 10,
+      "monthly_downloads": 1000000,
+      "seats": 5,
+      "features": ["all_4_platforms", "sdui", "code_push", "fleet_crash_guard", "webhook_alerts"]
+    },
+    {
+      "id": "team",
+      "name": "Team / Agency",
+      "monthly_usd": 79,
+      "monthly_inr": 6599,
+      "annual_usd": 789,
+      "annual_inr": 65999,
+      "apps_limit": null,
+      "monthly_downloads": 5000000,
+      "seats": 10,
+      "features": ["unlimited_apps", "rbac", "maker_checker", "audit_logs", "priority_support"]
+    },
+    {
+      "id": "enterprise",
+      "name": "Enterprise / Self-Host",
+      "monthly_usd": 249,
+      "monthly_inr": 20999,
+      "annual_usd": null,
+      "annual_inr": null,
+      "apps_limit": null,
+      "monthly_downloads": null,
+      "seats": null,
+      "features": ["docker_k8s_self_host", "unlimited_downloads", "sso_oidc", "key_rotation", "dedicated_sla"]
+    }
+  ],
+  "addons": [
+    { "id": "extra_1m_downloads", "name": "Extra 1M Downloads", "monthly_usd": 6, "monthly_inr": 499 },
+    { "id": "extra_seat", "name": "Extra Team Seat", "monthly_usd": 5, "monthly_inr": 399 },
+    { "id": "custom_domain", "name": "Custom CDN Domain", "monthly_usd": 3, "monthly_inr": 249 },
+    { "id": "onboarding", "name": "Priority Onboarding Setup", "one_time_usd": 119, "one_time_inr": 9999 }
+  ]
+}
+
