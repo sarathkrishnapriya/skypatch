@@ -1,0 +1,21 @@
+name: skypatch_eval
+description: Store-safe real Dart code-push runtime for SkyPatch powered by dart_eval bytecode (.evc) with gzip compression and SHA-256 verification.
+version: 0.1.0
+homepage: https://github.com/sarathkrishnapriya/skypatch
+repository: https://github.com/sarathkrishnapriya/skypatch
+issue_tracker: https://github.com/sarathkrishnapriya/skypatch/issues
+topics:
+  - ota
+  - code-push
+  - dart-eval
+  - skypatch
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  dart_eval: ^0.7.9
+  http: ^1.2.2
+  skypatch_core:
+    path: ../skypatch_core
+
