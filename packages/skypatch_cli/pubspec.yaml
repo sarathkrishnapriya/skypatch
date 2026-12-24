@@ -11,4 +11,6 @@ executables:
 dependencies:
   skypatch_core:
     path: ../skypatch_core
+  skypatch_eval:
+    path: ../skypatch_eval
 

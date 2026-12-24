@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../../skypatch_core/lib/skypatch_core.dart';
+import 'package:skypatch_core/skypatch_core.dart';
+import 'package:skypatch_eval/skypatch_eval.dart';
 
 void _printUsage() {
   stdout.writeln('''
@@ -67,9 +68,12 @@ Future<void> main(List<String> args) async {
       final cfg = (jsonDecode(cfgFile.readAsStringSync()) as Map).cast<String, Object?>();
       final appId = cfg['app_id'] as String;
       final assets = <Map<String, Object?>>[];
+      Map<String, Object?>? bundle;
+      String releaseType = 'config';
       File? uploadFile;
       List<int>? uploadBytes;
       String? storageObjectKey;
+      String contentType = 'application/octet-stream';
 
       if (fileArg != null) {
         final f = File(fileArg);
@@ -77,32 +81,64 @@ Future<void> main(List<String> args) async {
           stderr.writeln('File not found: $fileArg');
           exit(1);
         }
-        uploadFile = f;
-        uploadBytes = f.readAsBytesSync();
         final fileName = f.uri.pathSegments.isNotEmpty ? f.uri.pathSegments.last : 'patch_file';
-        storageObjectKey = 'apps/$appId/releases/$versionLabel/$fileName';
-        assets.add({
-          'logical_key': fileName,
-          'asset_type': fileName.endsWith('.json') ? 'json' : 'image',
-          'url': 'https://PENDING_UPLOAD/$fileName',
-          'sha256': SkyPatchSha256.hex(uploadBytes),
-          'size_bytes': uploadBytes.length,
-          'version': 1,
-        });
+
+        if (fileName.endsWith('.dart')) {
+          // Real store-safe Dart code push: compile .dart -> .evc.gz automatically!
+          final compiled = SkyPatchEval.compileDartSource(f.readAsStringSync());
+          final evcFileName = 'bundle_$version.evc.gz';
+          final evcOut = File(evcFileName);
+          evcOut.writeAsBytesSync(compiled.gzippedBytes);
+          uploadFile = evcOut;
+          uploadBytes = compiled.gzippedBytes;
+          storageObjectKey = 'apps/$appId/releases/$versionLabel/$evcFileName';
+          contentType = 'application/gzip';
+          releaseType = 'bundle';
+          bundle = {
+            'runtime': 'dart_eval',
+            'url': 'https://PENDING_UPLOAD/$evcFileName',
+            'sha256': compiled.gzipSha256Hex,
+            'size_bytes': compiled.compressedSizeBytes,
+            'compression': 'gzip',
+            'entry_point': 'package:patch/main.dart',
+            'is_delta': false,
+            'base_sha256': null,
+          };
+          stdout.writeln(
+            'Compiled $fileName -> $evcFileName (raw: ${compiled.rawSizeBytes}B, gzip: ${compiled.compressedSizeBytes}B)',
+          );
+        } else {
+          uploadFile = f;
+          uploadBytes = f.readAsBytesSync();
+          storageObjectKey = 'apps/$appId/releases/$versionLabel/$fileName';
+          contentType = fileName.endsWith('.json')
+              ? 'application/json; charset=utf-8'
+              : 'application/octet-stream';
+          releaseType = 'asset_pack';
+          assets.add({
+            'logical_key': fileName,
+            'asset_type': fileName.endsWith('.json') ? 'json' : 'image',
+            'url': 'https://PENDING_UPLOAD/$fileName',
+            'sha256': SkyPatchSha256.hex(uploadBytes),
+            'size_bytes': uploadBytes.length,
+            'version': 1,
+          });
+        }
       }
 
       var releaseId = 'patch-${DateTime.now().millisecondsSinceEpoch}';
-      final manifest = {
+      final manifest = <String, Object?>{
         'manifest_version': '1.0',
         'app_id': appId,
         'platform': cfg['platform'],
         'channel': cfg['channel'] ?? 'production',
         'release_id': releaseId,
         'version_label': versionLabel,
-        'release_type': assets.isNotEmpty ? 'asset_pack' : 'config',
+        'release_type': releaseType,
         'update_mode': 'silent',
         'min_app_version': cfg['min_app_version'] ?? '1.0.0',
         'created_at': DateTime.now().toUtc().toIso8601String(),
+        if (bundle != null) 'bundle': bundle,
         'assets': assets,
         'config': {},
         'feature_flags': {},
@@ -137,9 +173,7 @@ Future<void> main(List<String> args) async {
             req.headers.set('apikey', apiKey);
             req.headers.set('Authorization', 'Bearer $apiKey');
             req.headers.set('x-upsert', 'true');
-            req.headers.set('Content-Type', storageObjectKey.endsWith('.json')
-                ? 'application/json; charset=utf-8'
-                : 'application/octet-stream');
+            req.headers.set('Content-Type', contentType);
             req.add(uploadBytes);
             final res = await req.close();
             final body = await res.transform(utf8.decoder).join();
@@ -148,8 +182,13 @@ Future<void> main(List<String> args) async {
               exit(1);
             }
             final publicUrl = '$supabaseUrl/storage/v1/object/public/$bucket/$storageObjectKey';
-            assets.first['url'] = publicUrl;
-            stdout.writeln('Uploaded asset: $publicUrl');
+            if (bundle != null) {
+              bundle['url'] = publicUrl;
+              stdout.writeln('Uploaded bytecode bundle: $publicUrl');
+            } else {
+              assets.first['url'] = publicUrl;
+              stdout.writeln('Uploaded asset: $publicUrl');
+            }
           }
 
           final relUri = Uri.parse('$supabaseUrl/rest/v1/releases');
