@@ -1,9 +1,12 @@
 name: skypatch_cli
-description: Pure Dart CLI for SkyPatch OTA (hash, verify, canonical, bucket, preview-link, create-manifest).
+description: Pure Dart CLI for SkyPatch OTA (init, patch, hash, verify, canonical, bucket, preview-link, create-manifest).
 version: 0.1.0
 
 environment:
   sdk: ^3.0.0
+
+executables:
+  skypatch: skypatch
 
 dependencies:
   skypatch_core:
